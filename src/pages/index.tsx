@@ -2,15 +2,35 @@ import { useState, useCallback, useContext, useEffect, useMemo } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import NextLink from "next/link";
-import { Button, Input, Chip, Tabs, Tab, Link, Avatar } from "@heroui/react";
-import { LuSearch, LuBell, LuPlus, LuPlay } from "react-icons/lu";
+import {
+  Button,
+  Input,
+  Chip,
+  Tabs,
+  Tab,
+  Avatar,
+  Dropdown,
+  DropdownTrigger,
+  DropdownMenu,
+  DropdownItem,
+} from "@heroui/react";
+import {
+  LuSearch,
+  LuBell,
+  LuPlus,
+  LuPlay,
+  LuMoreVertical,
+  LuPencil,
+  LuGlobe,
+  LuEyeOff,
+} from "react-icons/lu";
 
 import Brain from "@components/icons/lightBrain";
 import Sidebar from "@components/sidebar";
 import ThemeButton from "@components/themeButton";
 import { TestBasicInfo } from "@/types/Test";
 import { Resume } from "@/types/Resume";
-import { getAllTest } from "@api/test";
+import { getAllTest, updateTest } from "@api/test";
 import { getResumeByUserId } from "@api/resume";
 import { UserContext } from "@context/UserContext";
 import { AuthContext } from "@context/AuthContext";
@@ -46,7 +66,6 @@ export default function Home() {
   const [tests, setTests] = useState<TestBasicInfo[]>([]);
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [roomCode, setRoomCode] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<string>("all");
 
@@ -102,9 +121,66 @@ export default function Home() {
         )
       : 0;
 
+  const isTestPublished = useCallback((test: TestBasicInfo) => {
+    const raw = test.isPublished ?? test.siPublished;
+    if (typeof raw === "boolean") return raw;
+    if (typeof raw === "string") return raw.toLowerCase() === "true";
+    if (typeof raw === "number") return raw === 1;
+    if (test.status) return test.status === "published";
+    return true;
+  }, []);
+
+  const handleTogglePublish = useCallback(
+    async (test: TestBasicInfo) => {
+      const nextPublished = !isTestPublished(test);
+      const revert = () =>
+        setTests((prev) =>
+          prev.map((item) =>
+            item.id === test.id
+              ? {
+                  ...item,
+                  isPublished: !nextPublished,
+                  siPublished: !nextPublished,
+                  status: !nextPublished ? "published" : "draft",
+                }
+              : item,
+          ),
+        );
+
+      setTests((prev) =>
+        prev.map((item) =>
+          item.id === test.id
+            ? {
+                ...item,
+                isPublished: nextPublished,
+                siPublished: nextPublished,
+                status: nextPublished ? "published" : "draft",
+              }
+            : item,
+        ),
+      );
+
+      try {
+        const response = await updateTest(test.id, {
+          isPublished: nextPublished,
+        });
+        if (response?.status !== 200 && response?.status !== 201) {
+          revert();
+        }
+      } catch {
+        revert();
+      }
+    },
+    [isTestPublished],
+  );
+
   const filteredTests = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return tests.filter((test) => {
+      const published = isTestPublished(test);
+      if (filter === "active" && !published) return false;
+      if (filter === "draft" && published) return false;
+
       if (!query) return true;
       return (
         test.title.toLowerCase().includes(query) ||
@@ -119,7 +195,7 @@ export default function Home() {
         })
       );
     });
-  }, [tests, searchQuery]);
+  }, [tests, searchQuery, filter, isTestPublished]);
 
   if (!isAuthenticated) return null;
 
@@ -147,30 +223,6 @@ export default function Home() {
             </div>
 
             <div className="flex-1" />
-
-            {/* Room code */}
-            <div className="hidden sm:flex items-center gap-2">
-              <Input
-                placeholder="Código de sala"
-                variant="bordered"
-                radius="lg"
-                size="sm"
-                value={roomCode}
-                onValueChange={setRoomCode}
-                classNames={{
-                  base: "w-36",
-                  inputWrapper:
-                    "h-10 bg-content1 border-divider shadow-none data-[hover=true]:border-primary-300",
-                  input: "text-sm text-center tracking-widest",
-                }}
-              />
-              <Button
-                size="sm"
-                radius="lg"
-                className="h-10 bg-foreground text-background font-semibold px-5">
-                Entrar
-              </Button>
-            </div>
 
             {/* Actions */}
             <ThemeButton />
@@ -275,7 +327,7 @@ export default function Home() {
                       onValueChange={setSearchQuery}
                       onClear={() => setSearchQuery("")}
                       classNames={{
-                        base: "w-full sm:w-72",
+                        base: "w-full sm:w-[30%]",
                         inputWrapper:
                           "h-9 bg-background border-divider shadow-none data-[hover=true]:border-primary-300",
                         input: "text-sm",
@@ -301,7 +353,7 @@ export default function Home() {
                 </div>
 
                 {/* Table header */}
-                <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr_1fr_1fr_150px] gap-2 px-5 py-2 text-xs font-medium text-default-400 uppercase tracking-wider border-b border-divider">
+                <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] gap-2 px-5 py-2 text-xs font-medium text-default-400 uppercase tracking-wider border-b border-divider">
                   <span>Nombre</span>
                   <span className="text-center">Preguntas</span>
                   <span className="text-center">Respuestas</span>
@@ -336,60 +388,93 @@ export default function Home() {
                   </div>
                 ) : (
                   <ul>
-                    {filteredTests.map((test) => (
-                      <li
-                        key={test.id}
-                        className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_150px] gap-2 items-center px-5 py-3.5 border-b border-divider last:border-b-0 hover:bg-content2/50 transition-colors">
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium text-foreground truncate">
-                            {test.title}
-                          </p>
-                          <p className="text-xs text-default-400 truncate">
-                            {test.description}
-                          </p>
-                        </div>
-                        <span className="text-sm text-center text-foreground">
-                          {test.total}
-                        </span>
-                        <span className="text-sm text-center text-foreground">
-                          —
-                        </span>
-                        <span className="text-sm text-center text-foreground">
-                          —
-                        </span>
-                        <div className="flex justify-center">
-                          <Chip
-                            size="sm"
-                            variant="flat"
-                            radius="full"
-                            classNames={{
-                              base: "bg-primary-50 dark:bg-primary-50/10",
-                              content:
-                                "text-xs font-medium text-primary-700 dark:text-primary-400",
-                            }}>
-                            Publicado
-                          </Chip>
-                        </div>
-                        <div className="flex items-center justify-end gap-3">
-                          <Button
-                            as={NextLink}
-                            href={`/test/${test.id}`}
-                            size="sm"
-                            color="primary"
-                            radius="full"
-                            startContent={<LuPlay size={12} />}
-                            className="h-7 px-3 text-xs font-semibold text-white">
-                            Realizar
-                          </Button>
-                          <Link
-                            as={NextLink}
-                            href={`/test/edit/${test.id}`}
-                            className="text-sm font-medium text-primary hover:underline">
-                            Editar
-                          </Link>
-                        </div>
-                      </li>
-                    ))}
+                    {filteredTests.map((test) => {
+                      const published = isTestPublished(test);
+                      return (
+                        <li
+                          key={test.id}
+                          className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] gap-2 items-center px-5 py-3.5 border-b border-divider last:border-b-0 hover:bg-content2/50 transition-colors">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-foreground truncate">
+                              {test.title}
+                            </p>
+                            <p className="text-xs text-default-400 truncate">
+                              {test.description}
+                            </p>
+                          </div>
+                          <span className="text-sm text-center text-foreground">
+                            {test.total}
+                          </span>
+                          <span className="text-sm text-center text-foreground">
+                            —
+                          </span>
+                          <span className="text-sm text-center text-foreground">
+                            —
+                          </span>
+                          <div className="flex justify-center">
+                            <Chip
+                              size="sm"
+                              variant="flat"
+                              radius="full"
+                              classNames={{
+                                base: published
+                                  ? "bg-primary-50 dark:bg-primary-50/10"
+                                  : "bg-default-100 dark:bg-default-50/10",
+                                content: published
+                                  ? "text-xs font-medium text-primary-700 dark:text-primary-400"
+                                  : "text-xs font-medium text-default-500",
+                              }}>
+                              {published ? "Publicado" : "Borrador"}
+                            </Chip>
+                          </div>
+                          <div className="flex items-center justify-end">
+                            <Dropdown placement="bottom-end">
+                              <DropdownTrigger>
+                                <Button
+                                  isIconOnly
+                                  size="sm"
+                                  variant="light"
+                                  radius="full"
+                                  aria-label={`Acciones de ${test.title}`}
+                                  className="text-default-500 hover:text-foreground">
+                                  <LuMoreVertical size={18} />
+                                </Button>
+                              </DropdownTrigger>
+                              <DropdownMenu aria-label="Acciones del cuestionario">
+                                <DropdownItem
+                                  key="play"
+                                  startContent={<LuPlay size={15} />}
+                                  onPress={() =>
+                                    router.push(`/test/${test.id}`)
+                                  }>
+                                  Jugar
+                                </DropdownItem>
+                                <DropdownItem
+                                  key="edit"
+                                  startContent={<LuPencil size={15} />}
+                                  onPress={() =>
+                                    router.push(`/test/edit/${test.id}`)
+                                  }>
+                                  Editar
+                                </DropdownItem>
+                                <DropdownItem
+                                  key="toggle-publish"
+                                  startContent={
+                                    published ? (
+                                      <LuEyeOff size={15} />
+                                    ) : (
+                                      <LuGlobe size={15} />
+                                    )
+                                  }
+                                  onPress={() => handleTogglePublish(test)}>
+                                  {published ? "Pasar a borrador" : "Publicar"}
+                                </DropdownItem>
+                              </DropdownMenu>
+                            </Dropdown>
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>
@@ -417,7 +502,7 @@ export default function Home() {
                 </h3>
                 <p className="text-xs text-white/60 mb-1">Código para unirse</p>
                 <p className="text-3xl font-bold tracking-[0.25em] mb-4">
-                  {roomCode || "— — —"}
+                  — — —
                 </p>
                 <Button
                   color="primary"

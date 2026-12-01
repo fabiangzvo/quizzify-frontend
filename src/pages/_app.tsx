@@ -20,8 +20,13 @@ const poppins = Poppins({
 export default function App({ Component, pageProps }: AppProps) {
   const router = useRouter();
 
+  useEffect(() => {
+    document.documentElement.classList.add(poppins.variable);
+    document.body.classList.add(poppins.className, poppins.variable);
+  }, []);
+
   return (
-    <div className={poppins.className}>
+    <div className={`${poppins.className} ${poppins.variable}`}>
       <HeroUIProvider navigate={router.push}>
         <ThemeProvider attribute="data-theme" defaultTheme="light" enableSystem>
           <UserProvider>

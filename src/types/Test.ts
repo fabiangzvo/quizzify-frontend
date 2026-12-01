@@ -17,6 +17,9 @@ export interface TestBasicInfo {
   total: number;
   topic?: string;
   topics?: Array<TopicItem>;
+  isPublished?: boolean | string | number;
+  siPublished?: boolean | string | number;
+  status?: "published" | "draft";
 }
 
 export interface Test {
@@ -37,6 +40,9 @@ export interface TestUnpopulated {
   createdAt: string;
   topic?: string;
   topics?: Array<TopicItem>;
+  totalQuestions?: number;
+  totalPoints?: number;
+  totalTimeLimit?: number;
 }
 
 export interface CreateTestOptionPayload {
@@ -77,4 +83,5 @@ export interface UpdateTestPayload {
   topics?: Array<string>;
   description?: string;
   questions?: Array<UpdateTestQuestionPayload>;
+  isPublished?: boolean;
 }

@@ -4,7 +4,6 @@ import { useRouter } from "next/router";
 import { Button, Link, Tooltip } from "@heroui/react";
 import {
   LuHome,
-  LuFileText,
   LuCompass,
   LuBarChart3,
   LuUsers,
@@ -17,9 +16,8 @@ import Brain from "@components/icons/lightBrain";
 
 const NAV_ITEMS = [
   { label: "Inicio", icon: LuHome, href: "/" },
-  { label: "Mis cuestionarios", icon: LuFileText, href: "/test/create" },
-  { label: "Explorar", icon: LuCompass, href: "#" },
-  { label: "Resultados", icon: LuBarChart3, href: "#" },
+  { label: "Explorar", icon: LuCompass, href: "/explore" },
+  { label: "Mis resultados", icon: LuBarChart3, href: "/results" },
   { label: "Grupos", icon: LuUsers, href: "#" },
 ];
 
