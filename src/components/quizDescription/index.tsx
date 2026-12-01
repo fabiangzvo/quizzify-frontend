@@ -2,9 +2,9 @@ import { useCallback } from "react";
 import { useRouter } from "next/router";
 import { Button } from "@heroui/react";
 import {
-  LuCheckSquare,
   LuChevronLeft,
   LuFileCheck2,
+  LuListChecks,
   LuLock,
   LuClock,
   LuShuffle,
@@ -173,7 +173,7 @@ function QuizDescription(props: QuizDescriptionProps) {
           <div className="flex flex-wrap gap-3 pt-2">
             <div className="inline-flex items-center gap-2.5 rounded-full border border-divider bg-background pl-1.5 pr-4 py-1.5 text-sm shadow-sm">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-white shrink-0">
-                <LuCheckSquare size={15} />
+                <LuListChecks size={15} />
               </span>
               <span className="text-default-500">
                 <strong className="font-bold text-foreground">
