@@ -9,9 +9,14 @@ function getResponse(response: AxiosResponse) {
 }
 
 async function rejectResponse(error: AxiosError): Promise<AxiosError> {
-  const { message, response: { status = 500 } = {} } = error;
+  const { message, response } = error;
+  const status = response?.status ?? 500;
 
-  const messageError = { status, message } as AxiosError;
+  const messageError = {
+    status,
+    message,
+    data: response?.data,
+  } as unknown as AxiosError;
 
   if (!status && !message)
     return { status: 500, message: "Request error" } as AxiosError;

@@ -21,6 +21,7 @@ import {
 } from "react-icons/lu";
 
 import Brain from "@components/icons/lightBrain";
+import JoinRoomCard from "@components/joinRoomCard";
 import Sidebar from "@components/sidebar";
 import ThemeButton from "@components/themeButton";
 import { getAllTest } from "@api/test";
@@ -319,6 +320,11 @@ export default function ExplorePage() {
                 </div>
               ) : (
                 <>
+                  {/* ── Join Room (full-width compact row) ── */}
+                  <div className="mb-5">
+                    <JoinRoomCard horizontal />
+                  </div>
+
                   {/* ── Featured + Recent (only when not actively filtering) ── */}
                   {!isFiltering && featuredTest && (
                     <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 mb-8">

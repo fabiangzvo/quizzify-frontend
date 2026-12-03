@@ -26,6 +26,7 @@ import {
 } from "react-icons/lu";
 
 import Brain from "@components/icons/lightBrain";
+import JoinRoomCard from "@components/joinRoomCard";
 import Sidebar from "@components/sidebar";
 import ThemeButton from "@components/themeButton";
 import { TestBasicInfo } from "@/types/Test";
@@ -482,35 +483,7 @@ export default function Home() {
 
             {/* ── Right sidebar ── */}
             <aside className="hidden xl:flex flex-col gap-4 w-80 shrink-0 border-l border-divider bg-background overflow-y-auto px-5 py-6 lg:py-8">
-              {/* Scheduled room card */}
-              <div className="rounded-2xl bg-[linear-gradient(135deg,#1E1B2B_0%,#322E47_100%)] p-5 text-white">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs text-white/70">Sala programada</span>
-                  <Chip
-                    size="sm"
-                    variant="flat"
-                    radius="full"
-                    classNames={{
-                      base: "bg-primary/20",
-                      content: "text-xs font-semibold text-primary-300",
-                    }}>
-                    Hoy
-                  </Chip>
-                </div>
-                <h3 className="text-base font-bold leading-snug mb-4">
-                  {tests[0]?.title ?? "Sin sala programada"}
-                </h3>
-                <p className="text-xs text-white/60 mb-1">Código para unirse</p>
-                <p className="text-3xl font-bold tracking-[0.25em] mb-4">
-                  — — —
-                </p>
-                <Button
-                  color="primary"
-                  radius="full"
-                  className="w-full font-semibold">
-                  Abrir sala en vivo
-                </Button>
-              </div>
+              <JoinRoomCard />
 
               {/* Pending quizzes */}
               <div className="rounded-2xl border border-divider bg-content1 p-5">

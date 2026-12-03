@@ -18,7 +18,7 @@ const NAV_ITEMS = [
   { label: "Inicio", icon: LuHome, href: "/" },
   { label: "Explorar", icon: LuCompass, href: "/explore" },
   { label: "Mis resultados", icon: LuBarChart3, href: "/results" },
-  { label: "Grupos", icon: LuUsers, href: "#" },
+  { label: "Salas", icon: LuUsers, href: "/room" },
 ];
 
 interface SidebarProps {
