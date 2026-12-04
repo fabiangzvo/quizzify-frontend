@@ -27,8 +27,8 @@ import {
   LuMoreVertical,
   LuPencil,
   LuPlus,
+  LuPower,
   LuSearch,
-  LuTrash2,
 } from "react-icons/lu";
 
 import Brain from "@components/icons/lightBrain";
@@ -36,7 +36,7 @@ import JoinRoomCard from "@components/joinRoomCard";
 import RoomFormModal from "@components/roomFormModal";
 import Sidebar from "@components/sidebar";
 import ThemeButton from "@components/themeButton";
-import { deleteRoom, getRooms } from "@api/room";
+import { deleteRoom, getRooms, updateRoom } from "@api/room";
 import { getAllTest } from "@api/test";
 import { Room } from "@/types/Room";
 import { AuthContext } from "@context/AuthContext";
@@ -136,10 +136,12 @@ export default function RoomsPage() {
     [onOpen],
   );
 
-  const handleDeleteRoom = useCallback(
-    async (roomId: string) => {
+  const handleToggleRoomStatus = useCallback(
+    async (room: Room) => {
       try {
-        const response = await deleteRoom(roomId);
+        const response = room.isActive
+          ? await deleteRoom(room._id)
+          : await updateRoom(room._id, { isActive: true });
         if (response?.status === 200) {
           await refreshRooms();
         }
@@ -332,6 +334,10 @@ export default function RoomsPage() {
               ) : (
                 <ul>
                   {rooms.map((room) => {
+                    const testId =
+                      typeof room.test === "string"
+                        ? room.test
+                        : room.test?._id;
                     const testTitle =
                       typeof room.test === "string"
                         ? "Cuestionario"
@@ -353,11 +359,17 @@ export default function RoomsPage() {
                         </span>
 
                         <div className="min-w-0">
-                          <NextLink
-                            href={`/room/${room._id}/detail`}
-                            className="text-sm text-foreground hover:text-primary transition-colors truncate block">
-                            {testTitle}
-                          </NextLink>
+                          {testId ? (
+                            <NextLink
+                              href={`/explore/${testId}`}
+                              className="text-sm text-foreground hover:text-primary transition-colors truncate block">
+                              {testTitle}
+                            </NextLink>
+                          ) : (
+                            <span className="text-sm text-foreground truncate block">
+                              {testTitle}
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex justify-center">
@@ -419,12 +431,14 @@ export default function RoomsPage() {
                                   Editar
                                 </DropdownItem>
                                 <DropdownItem
-                                  key="delete"
-                                  color="danger"
-                                  className="text-danger"
-                                  startContent={<LuTrash2 size={15} />}
-                                  onPress={() => handleDeleteRoom(room._id)}>
-                                  Eliminar
+                                  key="toggle-active"
+                                  color={room.isActive ? "danger" : "default"}
+                                  className={
+                                    room.isActive ? "text-danger" : undefined
+                                  }
+                                  startContent={<LuPower size={15} />}
+                                  onPress={() => handleToggleRoomStatus(room)}>
+                                  {room.isActive ? "Desactivar" : "Activar"}
                                 </DropdownItem>
                               </DropdownMenu>
                             </Dropdown>
@@ -450,6 +464,9 @@ export default function RoomsPage() {
                     page={currentPage}
                     total={Math.max(1, totalPages)}
                     onChange={setPage}
+                    classNames={{
+                      cursor: "text-white font-semibold",
+                    }}
                   />
                 </div>
               )}

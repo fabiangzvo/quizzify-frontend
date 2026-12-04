@@ -40,7 +40,7 @@ export async function createRoom(
 
 export async function updateRoom(
   roomId: string,
-  payload: RoomPayload,
+  payload: Partial<RoomPayload>,
 ): Promise<AxiosResponse<Room>> {
   return api.patch<Room>(`/room/${roomId}`, payload);
 }

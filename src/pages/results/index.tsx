@@ -1,8 +1,9 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import Head from "next/head";
 import NextLink from "next/link";
 import { useRouter } from "next/router";
 import moment from "moment";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Avatar,
   Button,
@@ -17,6 +18,7 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
+  Pagination,
   Spinner,
   useDisclosure,
 } from "@heroui/react";
@@ -34,7 +36,7 @@ import Brain from "@components/icons/lightBrain";
 import JoinRoomCard from "@components/joinRoomCard";
 import Sidebar from "@components/sidebar";
 import ThemeButton from "@components/themeButton";
-import { getResumeByUserId } from "@api/resume";
+import { getPaginatedResumes } from "@api/resume";
 import { Resume } from "@/types/Resume";
 import { UserContext } from "@context/UserContext";
 import { AuthContext } from "@context/AuthContext";
@@ -46,10 +48,12 @@ function formatDuration(totalSeconds: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
+const PAGE_LIMIT = 10;
+
 export default function ResultsPage() {
-  const [resumes, setResumes] = useState<Resume[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [selectedResume, setSelectedResume] = useState<Resume | null>(null);
 
   const router = useRouter();
@@ -71,24 +75,68 @@ export default function ResultsPage() {
     }
   }, [router, refreshAuthContext]);
 
-  const fetchResults = useCallback(async () => {
-    if (!user?._id) return;
-    setIsLoading(true);
-    try {
-      const data = await getResumeByUserId({ userId: user._id });
-      setResumes(Array.isArray(data) ? data : []);
-    } catch {
-      setResumes([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [user?._id]);
-
   useEffect(() => {
-    if (isAuthenticated && user?._id) {
-      fetchResults();
-    }
-  }, [isAuthenticated, user?._id, fetchResults]);
+    const timer = setTimeout(() => {
+      const trimmed = searchQuery.trim();
+      setDebouncedSearch((prev) => {
+        if (prev !== trimmed) {
+          setPage(1);
+        }
+        return trimmed;
+      });
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const {
+    data: resumesResponse,
+    isLoading,
+    isFetching,
+  } = useQuery({
+    queryKey: [
+      "resumes",
+      {
+        userId: user?._id,
+        page,
+        limit: PAGE_LIMIT,
+        search: debouncedSearch,
+      },
+    ],
+    queryFn: () =>
+      getPaginatedResumes({
+        userId: user!._id,
+        page,
+        limit: PAGE_LIMIT,
+        search: debouncedSearch || undefined,
+      }),
+    enabled: Boolean(isAuthenticated && user?._id),
+    placeholderData: keepPreviousData,
+  });
+
+  const resumes = useMemo(
+    () => resumesResponse?.data ?? [],
+    [resumesResponse?.data],
+  );
+  const totalPages = resumesResponse?.totalPages ?? 1;
+  const currentPage = resumesResponse?.page ?? page;
+  const totalResumes = resumesResponse?.total ?? resumes.length;
+
+  const filteredResumes = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return resumes;
+
+    return resumes.filter((r) => {
+      const title =
+        typeof r.test !== "string" ? (r.test?.title ?? "") : "Cuestionario";
+      const desc =
+        typeof r.test !== "string" ? (r.test?.description ?? "") : "";
+      return (
+        title.toLowerCase().includes(query) ||
+        desc.toLowerCase().includes(query)
+      );
+    });
+  }, [resumes, searchQuery]);
 
   const firstName = user?.fullName?.split(" ")[0] ?? "usuario";
 
@@ -112,20 +160,6 @@ export default function ResultsPage() {
     const total = resumes.reduce((sum, r) => sum + (r.time ?? 0), 0);
     return formatDuration(total / resumes.length);
   }, [resumes]);
-
-  const filteredResumes = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return resumes;
-    return resumes.filter((r) => {
-      const title =
-        typeof r.test !== "string" ? (r.test?.title ?? "") : "Cuestionario";
-      const desc = typeof r.test !== "string" ? (r.test?.description ?? "") : "";
-      return (
-        title.toLowerCase().includes(query) ||
-        desc.toLowerCase().includes(query)
-      );
-    });
-  }, [resumes, searchQuery]);
 
   const handleOpenDetail = (resume: Resume) => {
     setSelectedResume(resume);
@@ -178,8 +212,8 @@ export default function ResultsPage() {
                 Mis resultados
               </h1>
               <p className="mt-1 text-sm text-default-500">
-                {resumes.length > 0
-                  ? `Has presentado ${resumes.length} cuestionario${resumes.length === 1 ? "" : "s"}.`
+                {totalResumes > 0
+                  ? `Has presentado ${totalResumes} cuestionario${totalResumes === 1 ? "" : "s"}.`
                   : "Aún no has presentado ningún cuestionario."}
               </p>
             </div>
@@ -191,7 +225,7 @@ export default function ResultsPage() {
                   Cuestionarios presentados
                 </span>
                 <span className="text-2xl font-bold text-foreground">
-                  {resumes.length}
+                  {totalResumes}
                 </span>
                 <span className="text-xs text-default-400">Historial total</span>
               </div>
@@ -237,9 +271,16 @@ export default function ResultsPage() {
             {/* Results Table */}
             <div className="rounded-2xl border border-divider bg-content1 overflow-hidden">
               <div className="flex flex-col gap-3 px-5 pt-5 pb-3">
-                <h2 className="text-lg font-bold text-foreground">
-                  Historial de intentos
-                </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold text-foreground">
+                    Historial de intentos
+                  </h2>
+                  {isFetching && !isLoading && (
+                    <span className="text-xs text-default-400">
+                      Actualizando…
+                    </span>
+                  )}
+                </div>
                 <Input
                   isClearable
                   startContent={
@@ -390,6 +431,28 @@ export default function ResultsPage() {
                     );
                   })}
                 </ul>
+              )}
+
+              {/* Pagination */}
+              {!isLoading && totalResumes > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-divider">
+                  <span className="text-xs text-default-400">
+                    {totalResumes}{" "}
+                    {totalResumes === 1 ? "resultado" : "resultados"} en total
+                  </span>
+                  <Pagination
+                    size="sm"
+                    radius="full"
+                    color="primary"
+                    showControls
+                    page={currentPage}
+                    total={Math.max(1, totalPages)}
+                    onChange={setPage}
+                    classNames={{
+                      cursor: "text-white font-semibold",
+                    }}
+                  />
+                </div>
               )}
             </div>
           </main>
