@@ -31,6 +31,7 @@ import {
 } from "react-icons/lu";
 
 import Brain from "@components/icons/lightBrain";
+import JoinRoomCard from "@components/joinRoomCard";
 import Sidebar from "@components/sidebar";
 import ThemeButton from "@components/themeButton";
 import { getResumeByUserId } from "@api/resume";
@@ -172,7 +173,7 @@ export default function ResultsPage() {
 
           {/* ── Main Content ── */}
           <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
-            <div className="mb-8">
+            <div className="mb-5">
               <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
                 Mis resultados
               </h1>
@@ -184,7 +185,7 @@ export default function ResultsPage() {
             </div>
 
             {/* Summary Stat Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
               <div className="flex flex-col gap-1 rounded-2xl border border-divider bg-content1 p-4 sm:p-5">
                 <span className="text-xs text-default-500">
                   Cuestionarios presentados
@@ -226,6 +227,11 @@ export default function ResultsPage() {
                   Por cuestionario
                 </span>
               </div>
+            </div>
+
+            {/* Join Room */}
+            <div className="mb-4">
+              <JoinRoomCard horizontal />
             </div>
 
             {/* Results Table */}

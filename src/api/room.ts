@@ -1,14 +1,35 @@
 import { AxiosResponse } from "axios";
 
-import { Room, RoomJoinResponse, RoomPayload } from "@/types/Room";
+import {
+  PaginatedRoomsResponse,
+  Room,
+  RoomJoinResponse,
+  RoomPayload,
+} from "@/types/Room";
 
 import api from "./quizzifyApi";
 
-export async function getRooms(isActive?: boolean): Promise<Room[]> {
-  const response = await api.get<Room[]>("/room", {
-    params: isActive !== undefined ? { isActive } : undefined,
+export interface GetRoomsParams {
+  isActive?: boolean;
+  page?: number;
+  limit?: number;
+  search?: string;
+}
+
+export async function getRooms(
+  params: GetRoomsParams = {},
+): Promise<PaginatedRoomsResponse> {
+  const { isActive, page = 1, limit = 10, search } = params;
+  const trimmedSearch = search?.trim();
+  const response = await api.get<PaginatedRoomsResponse>("/room", {
+    params: {
+      page,
+      limit,
+      ...(isActive !== undefined ? { isActive } : {}),
+      ...(trimmedSearch ? { search: trimmedSearch } : {}),
+    },
   });
-  return Array.isArray(response.data) ? response.data : [];
+  return response.data;
 }
 
 export async function createRoom(

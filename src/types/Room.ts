@@ -42,3 +42,16 @@ export interface RoomPayload {
   maxAttempts?: number | null;
   allowGuest?: boolean;
 }
+
+export interface PaginatedRoomsResponse {
+  data: Room[];
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+  limit: number;
+  nextPage: number | null;
+  page: number;
+  pagingCounter: number;
+  prevPage: number | null;
+  total: number;
+  totalPages: number;
+}

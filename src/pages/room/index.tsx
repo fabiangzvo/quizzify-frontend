@@ -4,6 +4,11 @@ import NextLink from "next/link";
 import { useRouter } from "next/router";
 import moment from "moment";
 import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
   Avatar,
   Button,
   Chip,
@@ -12,6 +17,7 @@ import {
   DropdownMenu,
   DropdownTrigger,
   Input,
+  Pagination,
   Tab,
   Tabs,
   useDisclosure,
@@ -26,27 +32,29 @@ import {
 } from "react-icons/lu";
 
 import Brain from "@components/icons/lightBrain";
+import JoinRoomCard from "@components/joinRoomCard";
 import RoomFormModal from "@components/roomFormModal";
 import Sidebar from "@components/sidebar";
 import ThemeButton from "@components/themeButton";
 import { deleteRoom, getRooms } from "@api/room";
 import { getAllTest } from "@api/test";
 import { Room } from "@/types/Room";
-import { TestBasicInfo } from "@/types/Test";
 import { AuthContext } from "@context/AuthContext";
 import { UserContext } from "@context/UserContext";
 
+const PAGE_LIMIT = 10;
+
 export default function RoomsPage() {
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [tests, setTests] = useState<TestBasicInfo[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filter, setFilter] = useState<string>("all");
+  const [page, setPage] = useState(1);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
 
   const { isOpen, onOpen, onOpenChange } = useDisclosure();
 
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user } = useContext(UserContext);
   const { refreshAuthContext, isAuthenticated, logout } =
     useContext(AuthContext);
@@ -61,28 +69,57 @@ export default function RoomsPage() {
     }
   }, [router, refreshAuthContext]);
 
-  /* ── Fetch rooms & tests ── */
-  const fetchRooms = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const isActiveParam =
-        filter === "all" ? undefined : filter === "active";
-      const [roomsData, testsData] = await Promise.all([
-        getRooms(isActiveParam),
-        getAllTest().catch(() => []),
-      ]);
-      setRooms(roomsData);
-      setTests(testsData);
-    } catch {
-      /* empty */
-    } finally {
-      setIsLoading(false);
-    }
-  }, [filter]);
-
   useEffect(() => {
-    if (isAuthenticated) fetchRooms();
-  }, [isAuthenticated, fetchRooms]);
+    const timer = setTimeout(() => {
+      const trimmed = searchQuery.trim();
+      setDebouncedSearch((prev) => {
+        if (prev !== trimmed) {
+          setPage(1);
+        }
+        return trimmed;
+      });
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const isActiveParam = filter === "all" ? undefined : filter === "active";
+
+  /* ── Fetch rooms & tests with TanStack Query ── */
+  const {
+    data: roomsResponse,
+    isLoading,
+    isFetching,
+  } = useQuery({
+    queryKey: [
+      "rooms",
+      {
+        page,
+        limit: PAGE_LIMIT,
+        isActive: isActiveParam,
+        search: debouncedSearch,
+      },
+    ],
+    queryFn: () =>
+      getRooms({
+        page,
+        limit: PAGE_LIMIT,
+        isActive: isActiveParam,
+        search: debouncedSearch || undefined,
+      }),
+    enabled: isAuthenticated,
+    placeholderData: keepPreviousData,
+  });
+
+  const { data: tests = [] } = useQuery({
+    queryKey: ["tests"],
+    queryFn: () => getAllTest().catch(() => []),
+    enabled: isAuthenticated,
+  });
+
+  const refreshRooms = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ["rooms"] });
+  }, [queryClient]);
 
   const firstName = user?.fullName?.split(" ")[0] ?? "usuario";
 
@@ -104,29 +141,24 @@ export default function RoomsPage() {
       try {
         const response = await deleteRoom(roomId);
         if (response?.status === 200) {
-          await fetchRooms();
+          await refreshRooms();
         }
       } catch {
         /* empty */
       }
     },
-    [fetchRooms],
+    [refreshRooms],
   );
 
-  const filteredRooms = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return rooms;
+  const handleFilterChange = useCallback((key: React.Key) => {
+    setFilter(String(key));
+    setPage(1);
+  }, []);
 
-    return rooms.filter((room) => {
-      const testTitle =
-        typeof room.test === "string" ? "" : (room.test?.title ?? "");
-      return (
-        (room.title ?? "").toLowerCase().includes(query) ||
-        room.code.toLowerCase().includes(query) ||
-        testTitle.toLowerCase().includes(query)
-      );
-    });
-  }, [rooms, searchQuery]);
+  const rooms = useMemo(() => roomsResponse?.data ?? [], [roomsResponse?.data]);
+  const totalPages = roomsResponse?.totalPages ?? 1;
+  const currentPage = roomsResponse?.page ?? page;
+  const totalRooms = roomsResponse?.total ?? rooms.length;
 
   if (!isAuthenticated) return null;
 
@@ -180,7 +212,7 @@ export default function RoomsPage() {
           {/* ── Page content ── */}
           <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
             {/* Header */}
-            <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
+            <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
                   Salas
@@ -202,10 +234,24 @@ export default function RoomsPage() {
               </div>
             </div>
 
+            {/* Join Room */}
+            <div className="mb-4">
+              <JoinRoomCard horizontal />
+            </div>
+
             {/* Rooms table */}
             <div className="rounded-2xl border border-divider bg-content1 overflow-hidden">
               <div className="flex flex-col gap-3 px-5 pt-5 pb-3">
-                <h2 className="text-lg font-bold text-foreground">Mis salas</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold text-foreground">
+                    Mis salas
+                  </h2>
+                  {isFetching && !isLoading && (
+                    <span className="text-xs text-default-400">
+                      Actualizando…
+                    </span>
+                  )}
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <Input
                     isClearable
@@ -235,7 +281,7 @@ export default function RoomsPage() {
                     variant="solid"
                     radius="full"
                     selectedKey={filter}
-                    onSelectionChange={(key) => setFilter(key as string)}
+                    onSelectionChange={handleFilterChange}
                     classNames={{
                       tabList: "bg-content2",
                       cursor: "bg-background shadow-sm",
@@ -265,14 +311,14 @@ export default function RoomsPage() {
                 <div className="flex items-center justify-center py-16 text-default-400 text-sm">
                   Cargando salas…
                 </div>
-              ) : filteredRooms.length === 0 ? (
+              ) : rooms.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-default-400 text-sm gap-2">
                   <p>
-                    {searchQuery.trim()
-                      ? `No se encontraron salas para "${searchQuery.trim()}".`
+                    {debouncedSearch
+                      ? `No se encontraron salas para "${debouncedSearch}".`
                       : "No tienes salas creadas aún."}
                   </p>
-                  {!searchQuery.trim() && (
+                  {!debouncedSearch && (
                     <Button
                       size="sm"
                       color="primary"
@@ -285,7 +331,7 @@ export default function RoomsPage() {
                 </div>
               ) : (
                 <ul>
-                  {filteredRooms.map((room) => {
+                  {rooms.map((room) => {
                     const testTitle =
                       typeof room.test === "string"
                         ? "Cuestionario"
@@ -389,6 +435,24 @@ export default function RoomsPage() {
                   })}
                 </ul>
               )}
+
+              {/* Pagination */}
+              {!isLoading && totalRooms > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-divider">
+                  <span className="text-xs text-default-400">
+                    {totalRooms} {totalRooms === 1 ? "sala" : "salas"} en total
+                  </span>
+                  <Pagination
+                    size="sm"
+                    radius="full"
+                    color="primary"
+                    showControls
+                    page={currentPage}
+                    total={Math.max(1, totalPages)}
+                    onChange={setPage}
+                  />
+                </div>
+              )}
             </div>
           </main>
         </div>
@@ -399,7 +463,7 @@ export default function RoomsPage() {
         onOpenChange={onOpenChange}
         room={editingRoom}
         tests={tests}
-        onSuccess={fetchRooms}
+        onSuccess={refreshRooms}
       />
     </>
   );
