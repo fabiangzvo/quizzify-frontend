@@ -32,6 +32,36 @@ export async function getRooms(
   return response.data;
 }
 
+export async function getRoomById(roomId: string): Promise<Room> {
+  const response = await api.get<
+    | Room
+    | {
+        room?: Room;
+        data?: Room;
+        participants?: Room["participants"];
+        totalParticipants?: number;
+        totalAttempts?: number;
+        avgAccuracy?: number;
+        bestScore?: number;
+      }
+  >(`/room/${roomId}/results`);
+  const payload = response.data;
+  if (payload && typeof payload === "object" && !("_id" in payload)) {
+    const inner = payload.room ?? payload.data;
+    if (inner) {
+      return {
+        ...inner,
+        participants: payload.participants ?? inner.participants,
+        totalParticipants: payload.totalParticipants ?? inner.totalParticipants,
+        totalAttempts: payload.totalAttempts ?? inner.totalAttempts,
+        avgAccuracy: payload.avgAccuracy ?? inner.avgAccuracy,
+        bestScore: payload.bestScore ?? inner.bestScore,
+      };
+    }
+  }
+  return payload as Room;
+}
+
 export async function createRoom(
   payload: RoomPayload,
 ): Promise<AxiosResponse<Room>> {
@@ -45,9 +75,7 @@ export async function updateRoom(
   return api.patch<Room>(`/room/${roomId}`, payload);
 }
 
-export async function deleteRoom(
-  roomId: string,
-): Promise<AxiosResponse<void>> {
+export async function deleteRoom(roomId: string): Promise<AxiosResponse<void>> {
   return api.delete<void>(`/room/${roomId}`);
 }
 

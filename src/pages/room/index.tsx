@@ -354,9 +354,11 @@ export default function RoomsPage() {
                       <li
                         key={room._id}
                         className="grid grid-cols-1 sm:grid-cols-[1.3fr_1.7fr_1fr_0.9fr_1.4fr_0.9fr_80px] gap-2 items-center px-5 py-3.5 border-b border-divider last:border-b-0 hover:bg-content2/50 transition-colors">
-                        <span className="text-sm font-medium text-foreground truncate">
+                        <NextLink
+                          href={`/room/${room._id}/detail`}
+                          className="text-sm font-medium text-foreground hover:text-primary transition-colors truncate block">
                           {room.title?.trim() || "—"}
-                        </span>
+                        </NextLink>
 
                         <div className="min-w-0">
                           {testId ? (

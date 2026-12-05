@@ -17,6 +17,20 @@ export interface RoomTestSummary {
   isPublished?: boolean;
 }
 
+export interface RoomParticipant {
+  _id?: string;
+  name?: string;
+  participantName?: string;
+  user?: string | { _id?: string; fullName?: string } | null;
+  isGuest?: boolean;
+  attempts?: number;
+  score?: number;
+  rating?: number;
+  accuracy?: number;
+  lastAttemptAt?: string;
+  presentedAt?: string;
+}
+
 export interface Room {
   _id: string;
   title?: string;
@@ -29,6 +43,10 @@ export interface Room {
   maxAttempts?: number | null;
   allowGuest?: boolean;
   totalParticipants?: number;
+  totalAttempts?: number;
+  avgAccuracy?: number;
+  bestScore?: number;
+  participants?: RoomParticipant[];
   createdAt?: string;
   updatedAt?: string;
 }
