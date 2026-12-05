@@ -1,12 +1,25 @@
 export interface RoomJoinResponse {
   _id: string;
-  title: string;
+  title?: string;
   code: string;
   startDate: string;
   endDate: string;
+  isActive?: boolean;
   allowGuest: boolean;
-  maxAttempts: number;
-  test: string | { _id: string; title?: string };
+  maxAttempts?: number | null;
+  totalParticipants?: number;
+  attemptsUsed?: number;
+  bestScore?: number;
+  owner?: string | { _id?: string; fullName?: string };
+  test:
+    | string
+    | {
+        _id: string;
+        title?: string;
+        questions?: string[];
+        total?: number;
+        user?: { fullName?: string };
+      };
 }
 
 export interface RoomTestSummary {

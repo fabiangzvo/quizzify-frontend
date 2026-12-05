@@ -31,8 +31,10 @@ function onRequestConfig(
 ): InternalAxiosRequestConfig {
   const token = localStorage.getItem("token");
 
-  if (!config.url?.match(/sign-ig|sign-up/g)) {
+  if (token && !config.url?.match(/sign-ig|sign-up/g)) {
     config.headers.Authorization = `Bearer ${token}`;
+  } else if (config.headers?.Authorization) {
+    delete config.headers.Authorization;
   }
 
   return config;

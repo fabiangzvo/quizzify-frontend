@@ -12,15 +12,36 @@ import { Answer, CompleteResume } from "@/types/Resume";
 import Loader from "@components/loader";
 import { UserContext } from "@context/UserContext";
 
+export interface QuizCompletionResult {
+  score: number;
+  correctAnswers: number;
+  totalQuestions: number;
+  time: number;
+  resume?: CompleteResume;
+}
+
 interface QuizProps {
   items?: Array<string>;
   testId: string;
   quizTitle?: string;
+  roomId?: string;
+  roomCode?: string;
+  participantName?: string;
   onExit?: () => void;
+  onComplete?: (result: QuizCompletionResult) => void;
 }
 
 function Quiz(props: QuizProps) {
-  const { items = [], testId, quizTitle = "Cuestionario", onExit } = props;
+  const {
+    items = [],
+    testId,
+    quizTitle = "Cuestionario",
+    roomId,
+    roomCode,
+    participantName,
+    onExit,
+    onComplete,
+  } = props;
 
   const [currentQuestion, setCurrentQuestion] = useState<number>(0);
   const [isFinished, setIsFinished] = useState<boolean>(false);
@@ -71,20 +92,46 @@ function Quiz(props: QuizProps) {
         const correctAnswers = allAnswers.filter((answer) => answer.isCorrect);
         const score = (correctAnswers.length / items.length) * 0.5 * 10;
 
+        const finalPoints =
+          earnedPoints +
+          (optionId !== null && lastAnswer.isCorrect
+            ? (question.points ?? 1000)
+            : 0);
+
         const [response] = await postResume({
           correctAnswers: correctAnswers.length,
           answers: allAnswers.filter((answer) => answer.optionId !== null),
           time,
           test: testId,
           user: user ? user._id : "",
+          ...(roomId ? { room: roomId } : {}),
+          ...(participantName ? { participantName } : {}),
           presentedAt: startTime.toISOString(),
           rating: Number(score.toFixed(2)) || 0,
         });
 
         setResume(response);
+        onComplete?.({
+          score: finalPoints,
+          correctAnswers: correctAnswers.length,
+          totalQuestions: items.length,
+          time,
+          resume: response,
+        });
       }
     },
-    [answers, currentQuestion, items.length, startTime, testId, user],
+    [
+      answers,
+      currentQuestion,
+      earnedPoints,
+      items.length,
+      onComplete,
+      participantName,
+      roomId,
+      startTime,
+      testId,
+      user,
+    ],
   );
 
   if (isFinished) {
@@ -172,6 +219,7 @@ function Quiz(props: QuizProps) {
         ) : (
           <QuestionComponent
             questionId={items[currentQuestion]}
+            roomCode={!user ? roomCode : undefined}
             onConfirmOption={onConfirmOption}
           />
         )}

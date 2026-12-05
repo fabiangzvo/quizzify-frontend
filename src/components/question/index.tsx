@@ -8,6 +8,7 @@ import { getQuestionById } from "@api/question";
 
 interface QuestionProps {
   questionId: string;
+  roomCode?: string;
   onConfirmOption: (question: QuestionType, optionId: string | null) => void;
 }
 
@@ -31,7 +32,7 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
-function Question({ questionId, onConfirmOption }: QuestionProps) {
+function Question({ questionId, roomCode, onConfirmOption }: QuestionProps) {
   const [question, setQuestion] = useState<QuestionType | null>(null);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState<number>(30);
@@ -40,10 +41,10 @@ function Question({ questionId, onConfirmOption }: QuestionProps) {
   const getQuestion = useCallback(async () => {
     hasSubmittedRef.current = false;
     setSelectedOptionId(null);
-    const response = await getQuestionById({ questionId });
+    const response = await getQuestionById({ questionId, roomCode });
     setQuestion(response);
     setTimeLeft(response.timeLimit ?? 30);
-  }, [questionId]);
+  }, [questionId, roomCode]);
 
   const { loading } = useFetchData({ fetchData: getQuestion });
 

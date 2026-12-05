@@ -12,6 +12,7 @@ import api from "./quizzifyApi";
 
 interface TestById {
   testId: string;
+  roomCode?: string;
 }
 
 export async function getAllTest(): Promise<Array<TestBasicInfo>> {
@@ -21,9 +22,11 @@ export async function getAllTest(): Promise<Array<TestBasicInfo>> {
 }
 
 export async function getTestById(props: TestById): Promise<TestUnpopulated> {
-  const { testId } = props;
+  const { testId, roomCode } = props;
 
-  const response = await api.get<TestUnpopulated>(`/test/${testId}`);
+  const response = await api.get<TestUnpopulated>(`/test/${testId}`, {
+    params: roomCode ? { roomCode } : undefined,
+  });
 
   return response.data;
 }
@@ -44,9 +47,11 @@ export async function updateTest(
 export async function getTestDetails(
   props: TestById,
 ): Promise<TestUnpopulated> {
-  const { testId } = props;
+  const { testId, roomCode } = props;
 
-  const response = await api.get<TestUnpopulated>(`/test/${testId}/details`);
+  const response = await api.get<TestUnpopulated>(`/test/${testId}/details`, {
+    params: roomCode ? { roomCode } : undefined,
+  });
 
   return response.data;
 }

@@ -17,13 +17,26 @@ function TestPage(): JSX.Element | null {
   const router = useRouter();
   const { refreshAuthContext, isAuthenticated } = useContext(AuthContext);
 
+  const roomId =
+    typeof router.query.roomId === "string" ? router.query.roomId : undefined;
+  const roomCode =
+    typeof router.query.roomCode === "string"
+      ? router.query.roomCode
+      : undefined;
+  const participantName =
+    typeof router.query.participantName === "string"
+      ? router.query.participantName
+      : undefined;
+  const isRoomEntry = Boolean(roomId || roomCode);
+
   useEffect(() => {
     refreshAuthContext();
+    if (!router.isReady) return;
     const hasToken = !!window.localStorage.getItem("token");
-    if (!hasToken) {
+    if (!hasToken && !isRoomEntry) {
       router.push("/auth/signIn");
     }
-  }, [router, refreshAuthContext]);
+  }, [router, refreshAuthContext, isRoomEntry]);
 
   useEffect(() => {
     async function getInitialData() {
@@ -32,17 +45,20 @@ function TestPage(): JSX.Element | null {
 
       setIsLoading(true);
       try {
-        const testInfo = await getTestDetails({ testId });
+        const testInfo = await getTestDetails({
+          testId,
+          roomCode: !isAuthenticated ? roomCode : undefined,
+        });
         setQuiz(testInfo);
       } finally {
         setIsLoading(false);
       }
     }
 
-    if (router.isReady && isAuthenticated) {
+    if (router.isReady && (isAuthenticated || isRoomEntry)) {
       getInitialData();
     }
-  }, [router.isReady, router.query, isAuthenticated]);
+  }, [router.isReady, router.query, isAuthenticated, isRoomEntry, roomCode]);
 
   const handleConfirmPlay = async (shouldPlay: boolean) => {
     if (!shouldPlay || !quiz) {
@@ -53,7 +69,10 @@ function TestPage(): JSX.Element | null {
     if (!quiz.questions || quiz.questions.length === 0) {
       setIsLoading(true);
       try {
-        const fullTest = await getTestById({ testId: quiz._id });
+        const fullTest = await getTestById({
+          testId: quiz._id,
+          roomCode: !isAuthenticated ? roomCode : undefined,
+        });
         setQuiz((prev) =>
           prev
             ? { ...prev, questions: fullTest.questions ?? [] }
@@ -67,7 +86,7 @@ function TestPage(): JSX.Element | null {
     setConfirmPlay(true);
   };
 
-  if (!isAuthenticated) return null;
+  if (!isAuthenticated && !isRoomEntry) return null;
 
   if (isLoading || !quiz) {
     return (
@@ -91,6 +110,9 @@ function TestPage(): JSX.Element | null {
           testId={quiz._id}
           items={quiz.questions}
           quizTitle={quiz.title}
+          roomId={roomId}
+          roomCode={!isAuthenticated ? roomCode : undefined}
+          participantName={participantName}
           onExit={() => setConfirmPlay(false)}
         />
       ) : (

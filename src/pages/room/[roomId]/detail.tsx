@@ -215,8 +215,8 @@ export default function RoomDetailPage() {
 
   const shareUrl = useMemo(() => {
     if (!room?.code) return "";
-    if (typeof window === "undefined") return `quizzify.app/sala/${room.code}`;
-    return `${window.location.origin}/explore?code=${room.code}`;
+    if (typeof window === "undefined") return `quizzify.app/room/${room.code}`;
+    return `${window.location.origin}/room/${room.code}`;
   }, [room?.code]);
 
   const handleCopy = useCallback(
@@ -413,7 +413,7 @@ export default function RoomDetailPage() {
 
           {/* ── Main Content ── */}
           <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
-            <div className="max-w-5xl mx-auto">
+            <div className="w-full">
               {/* Back link */}
               <NextLink
                 href="/room"

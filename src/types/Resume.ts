@@ -25,6 +25,8 @@ export interface Resume {
   presentedAt: string;
   answers: Array<Answer>;
   user: string;
+  room?: string | null;
+  participantName?: string;
   createdAt?: string;
   updatedAt?: string;
 }
