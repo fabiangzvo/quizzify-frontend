@@ -28,6 +28,7 @@ import { RoomJoinResponse } from "@/types/Room";
 import { TestUnpopulated } from "@/types/Test";
 import { AuthContext } from "@context/AuthContext";
 import { UserContext } from "@context/UserContext";
+import { useGuestRoomStore } from "@/store/useGuestRoomStore";
 
 moment.locale("es");
 
@@ -73,6 +74,9 @@ export default function SalaJoinPage() {
   const { refreshAuthContext, isAuthenticated, logout } =
     useContext(AuthContext);
 
+  const guestRooms = useGuestRoomStore((state) => state.rooms);
+  const setStoredGuestName = useGuestRoomStore((state) => state.setGuestName);
+
   const [lobbyState, setLobbyState] = useState<LobbyState>("loading");
   const [room, setRoom] = useState<RoomJoinResponse | null>(null);
   const [errorMeta, setErrorMeta] = useState<RoomErrorMeta | null>(null);
@@ -107,7 +111,25 @@ export default function SalaJoinPage() {
       if (response?.status === 200 && response.data) {
         setRoom(response.data);
         setErrorMeta(null);
-        setLobbyState(isAuthenticated ? "user" : "guest");
+
+        if (isAuthenticated) {
+          setLobbyState("user");
+        } else {
+          const storeState = useGuestRoomStore.getState();
+          const guestRecord = storeState.rooms[response.data._id];
+          const savedName =
+            guestRecord?.participantName || storeState.guestName;
+          if (savedName) {
+            setGuestName((prev) => prev || savedName);
+          }
+
+          const roomMax = response.data.maxAttempts;
+          if (roomMax != null && (guestRecord?.attemptsUsed ?? 0) >= roomMax) {
+            setLobbyState("noatt");
+          } else {
+            setLobbyState("guest");
+          }
+        }
         return;
       }
 
@@ -217,26 +239,41 @@ export default function SalaJoinPage() {
         return;
       }
 
+      if (isGuestEntry) {
+        const guestRecord = guestRooms[room._id];
+        if (
+          maxAttempts != null &&
+          (guestRecord?.attemptsUsed ?? 0) >= maxAttempts
+        ) {
+          setLobbyState("noatt");
+          return;
+        }
+        setStoredGuestName(guestName.trim());
+      }
+
       setGuestNameError("");
       setStartError("");
       setIsStartingQuiz(true);
 
-      const query: Record<string, string> = {
-        roomId: room._id,
-        roomCode: room.code || code.trim(),
-      };
-      if (isGuestEntry) {
-        query.participantName = guestName.trim();
-      } else if (user?.fullName) {
-        query.participantName = user.fullName;
-      }
-
       await router.push({
         pathname: `/test/${testId}`,
-        query,
+        query: {
+          roomId: room._id,
+          roomCode: room.code || code.trim(),
+        },
       });
     },
-    [code, guestName, room?._id, room?.code, router, testId, user?.fullName],
+    [
+      code,
+      guestName,
+      guestRooms,
+      maxAttempts,
+      room?._id,
+      room?.code,
+      router,
+      setStoredGuestName,
+      testId,
+    ],
   );
 
   const handleManualCodeSubmit = (e: React.FormEvent) => {
@@ -548,6 +585,18 @@ export default function SalaJoinPage() {
                     </h2>
                     <p className="text-xs text-default-400 mt-1">
                       No necesitas cuenta para esta sala.
+                      {maxAttempts != null && room?._id && (
+                        <>
+                          {" "}
+                          Te quedan{" "}
+                          {Math.max(
+                            0,
+                            maxAttempts -
+                              (guestRooms[room._id]?.attemptsUsed ?? 0),
+                          )}{" "}
+                          de {maxAttempts} intentos.
+                        </>
+                      )}
                     </p>
 
                     <Input

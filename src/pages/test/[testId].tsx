@@ -4,28 +4,33 @@ import { useRouter } from "next/router";
 import { Spinner } from "@heroui/react";
 
 import { TestUnpopulated } from "@/types/Test";
+import { joinRoomByCode } from "@api/room";
 import { getTestById, getTestDetails } from "@api/test";
 import Quiz from "@components/quiz";
 import QuizDescription from "@components/quizDescription";
 import { AuthContext } from "@context/AuthContext";
+import { useGuestRoomStore } from "@/store/useGuestRoomStore";
 
 function TestPage(): JSX.Element | null {
   const [confirmPlay, setConfirmPlay] = useState(false);
+  const [quizKey, setQuizKey] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [quiz, setQuiz] = useState<TestUnpopulated>();
+  const [roomMaxAttempts, setRoomMaxAttempts] = useState<
+    number | null | undefined
+  >(undefined);
+  const [roomAttemptsUsed, setRoomAttemptsUsed] = useState(0);
 
   const router = useRouter();
   const { refreshAuthContext, isAuthenticated } = useContext(AuthContext);
+
+  const guestName = useGuestRoomStore((state) => state.guestName);
 
   const roomId =
     typeof router.query.roomId === "string" ? router.query.roomId : undefined;
   const roomCode =
     typeof router.query.roomCode === "string"
       ? router.query.roomCode
-      : undefined;
-  const participantName =
-    typeof router.query.participantName === "string"
-      ? router.query.participantName
       : undefined;
   const isRoomEntry = Boolean(roomId || roomCode);
 
@@ -45,11 +50,18 @@ function TestPage(): JSX.Element | null {
 
       setIsLoading(true);
       try {
-        const testInfo = await getTestDetails({
-          testId,
-          roomCode: !isAuthenticated ? roomCode : undefined,
-        });
+        const [testInfo, roomRes] = await Promise.all([
+          getTestDetails({
+            testId,
+            roomCode: !isAuthenticated ? roomCode : undefined,
+          }),
+          roomCode ? joinRoomByCode(roomCode).catch(() => null) : Promise.resolve(null),
+        ]);
         setQuiz(testInfo);
+        if (roomRes && roomRes.status === 200 && roomRes.data) {
+          setRoomMaxAttempts(roomRes.data.maxAttempts ?? null);
+          setRoomAttemptsUsed(roomRes.data.attemptsUsed ?? 0);
+        }
       } finally {
         setIsLoading(false);
       }
@@ -107,12 +119,21 @@ function TestPage(): JSX.Element | null {
 
       {confirmPlay ? (
         <Quiz
+          key={quizKey}
           testId={quiz._id}
           items={quiz.questions}
           quizTitle={quiz.title}
           roomId={roomId}
           roomCode={!isAuthenticated ? roomCode : undefined}
-          participantName={participantName}
+          participantName={!isAuthenticated ? guestName || undefined : undefined}
+          maxAttempts={roomMaxAttempts}
+          initialAttemptsUsed={roomAttemptsUsed}
+          onRetry={() => {
+            if (isAuthenticated) {
+              setRoomAttemptsUsed((prev) => prev + 1);
+            }
+            setQuizKey((prev) => prev + 1);
+          }}
           onExit={() => setConfirmPlay(false)}
         />
       ) : (

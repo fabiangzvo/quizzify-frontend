@@ -11,6 +11,7 @@ import { Question } from "@/types/Question";
 import { Answer, CompleteResume } from "@/types/Resume";
 import Loader from "@components/loader";
 import { UserContext } from "@context/UserContext";
+import { useGuestRoomStore } from "@/store/useGuestRoomStore";
 
 export interface QuizCompletionResult {
   score: number;
@@ -27,6 +28,9 @@ interface QuizProps {
   roomId?: string;
   roomCode?: string;
   participantName?: string;
+  maxAttempts?: number | null;
+  initialAttemptsUsed?: number;
+  onRetry?: () => void;
   onExit?: () => void;
   onComplete?: (result: QuizCompletionResult) => void;
 }
@@ -39,6 +43,9 @@ function Quiz(props: QuizProps) {
     roomId,
     roomCode,
     participantName,
+    maxAttempts,
+    initialAttemptsUsed = 0,
+    onRetry,
     onExit,
     onComplete,
   } = props;
@@ -98,6 +105,12 @@ function Quiz(props: QuizProps) {
             ? (question.points ?? 1000)
             : 0);
 
+        const resolvedParticipantName =
+          participantName ||
+          user?.fullName ||
+          useGuestRoomStore.getState().guestName ||
+          "Invitado";
+
         const [response] = await postResume({
           correctAnswers: correctAnswers.length,
           answers: allAnswers.filter((answer) => answer.optionId !== null),
@@ -105,12 +118,17 @@ function Quiz(props: QuizProps) {
           test: testId,
           user: user ? user._id : "",
           ...(roomId ? { room: roomId } : {}),
-          ...(participantName ? { participantName } : {}),
+          ...(roomId ? { participantName: resolvedParticipantName } : {}),
           presentedAt: startTime.toISOString(),
           rating: Number(score.toFixed(2)) || 0,
         });
 
         setResume(response);
+        if (!user && roomId) {
+          useGuestRoomStore
+            .getState()
+            .recordAttempt(roomId, resolvedParticipantName, finalPoints);
+        }
         onComplete?.({
           score: finalPoints,
           correctAnswers: correctAnswers.length,
@@ -135,11 +153,30 @@ function Quiz(props: QuizProps) {
   );
 
   if (isFinished) {
+    let remainingAttempts: number | null | undefined;
+    if (roomId && maxAttempts !== undefined) {
+      if (maxAttempts === null) {
+        remainingAttempts = null;
+      } else {
+        const used = !user
+          ? (useGuestRoomStore.getState().rooms[roomId]?.attemptsUsed ?? 0)
+          : initialAttemptsUsed + 1;
+        remainingAttempts = Math.max(0, maxAttempts - used);
+      }
+    }
+
     return (
       <Loader
         isLoading={!resume}
         component={
-          resume && <ResumeComponent {...resume} earnedPoints={earnedPoints} />
+          resume && (
+            <ResumeComponent
+              {...resume}
+              earnedPoints={earnedPoints}
+              remainingAttempts={remainingAttempts}
+              onRetry={onRetry}
+            />
+          )
         }
       />
     );

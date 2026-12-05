@@ -19,6 +19,8 @@ import { CompleteResume } from "@/types/Resume";
 
 interface ResumeComponentProps extends CompleteResume {
   earnedPoints?: number;
+  remainingAttempts?: number | null;
+  onRetry?: () => void;
 }
 
 type AnswerFilter = "all" | "failed" | "correct";
@@ -53,6 +55,8 @@ function ResumeComponent(props: ResumeComponentProps) {
     presentedAt,
     answers = [],
     earnedPoints,
+    remainingAttempts,
+    onRetry,
   } = props;
 
   const router = useRouter();
@@ -412,15 +416,31 @@ function ResumeComponent(props: ResumeComponentProps) {
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
-            {incorrectCount > 0 && (
+            {onRetry &&
+            (remainingAttempts === null ||
+              (typeof remainingAttempts === "number" &&
+                remainingAttempts > 0)) ? (
               <Button
                 color="primary"
                 radius="full"
                 startContent={<LuRotateCcw size={15} />}
-                onPress={handleReviewFailed}
+                onPress={onRetry}
                 className="h-12 w-full sm:w-auto sm:flex-1 font-semibold text-sm text-white shadow-sm">
-                Repasar las {incorrectCount} que fallé
+                {remainingAttempts != null
+                  ? `Intentar de nuevo (${remainingAttempts})`
+                  : "Intentar de nuevo"}
               </Button>
+            ) : (
+              incorrectCount > 0 && (
+                <Button
+                  color="primary"
+                  radius="full"
+                  startContent={<LuRotateCcw size={15} />}
+                  onPress={handleReviewFailed}
+                  className="h-12 w-full sm:w-auto sm:flex-1 font-semibold text-sm text-white shadow-sm">
+                  Repasar las {incorrectCount} que fallé
+                </Button>
+              )
             )}
 
             <Button
@@ -428,7 +448,14 @@ function ResumeComponent(props: ResumeComponentProps) {
               radius="full"
               onPress={handleGoHome}
               className={`h-12 px-8 border-divider bg-content1 font-semibold text-sm text-foreground hover:border-primary ${
-                incorrectCount === 0 ? "w-full sm:w-auto sm:flex-1" : ""
+                !(
+                  onRetry &&
+                  (remainingAttempts === null ||
+                    (typeof remainingAttempts === "number" &&
+                      remainingAttempts > 0))
+                ) && incorrectCount === 0
+                  ? "w-full sm:w-auto sm:flex-1"
+                  : ""
               }`}>
               Volver al inicio
             </Button>

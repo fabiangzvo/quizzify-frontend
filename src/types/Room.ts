@@ -30,13 +30,22 @@ export interface RoomTestSummary {
   isPublished?: boolean;
 }
 
+export interface RoomParticipantAttempt {
+  _id?: string;
+  rating?: number;
+  correctAnswers?: number;
+  time?: number;
+  presentedAt?: string;
+  answers?: unknown[];
+}
+
 export interface RoomParticipant {
   _id?: string;
   name?: string;
   participantName?: string;
   user?: string | { _id?: string; fullName?: string } | null;
   isGuest?: boolean;
-  attempts?: number;
+  attempts?: number | RoomParticipantAttempt[];
   score?: number;
   rating?: number;
   accuracy?: number;

@@ -50,6 +50,12 @@ function getParticipantName(p: {
   return (p.name ?? p.participantName ?? fromUser ?? "Participante").trim() || "Participante";
 }
 
+function getAttemptsCount(attempts?: number | unknown[]): number {
+  if (Array.isArray(attempts)) return attempts.length;
+  if (typeof attempts === "number") return attempts;
+  return 1;
+}
+
 function getInitials(name?: string): string {
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
@@ -195,7 +201,10 @@ export default function RoomDetailPage() {
   const totalAttempts = useMemo(() => {
     if (room?.totalAttempts != null) return room.totalAttempts;
     if (participants.length === 0) return null;
-    return participants.reduce((sum, p) => sum + (p.attempts ?? 1), 0);
+    return participants.reduce(
+      (sum, p) => sum + getAttemptsCount(p.attempts),
+      0,
+    );
   }, [room?.totalAttempts, participants]);
 
   const avgAccuracy = useMemo(() => {
@@ -321,9 +330,9 @@ export default function RoomDetailPage() {
       const isGuest = p.isGuest ?? !p.user;
       const pScore = p.score ?? p.rating ?? 0;
       return [
-        `"${pName.replace(/"/g, '""')}"`,
+        pName.replace(/"/g, '""') ? `"${pName.replace(/"/g, '""')}"` : '""',
         isGuest ? "Invitado" : "Cuenta",
-        p.attempts ?? 1,
+        getAttemptsCount(p.attempts),
         pScore,
         p.accuracy != null ? `${Math.round(p.accuracy)}%` : "—",
       ];
@@ -731,7 +740,7 @@ export default function RoomDetailPage() {
                                 </div>
 
                                 <span className="text-sm text-center text-foreground">
-                                  {participant.attempts ?? 1}
+                                  {getAttemptsCount(participant.attempts)}
                                 </span>
 
                                 <span className="text-sm text-center text-foreground">
