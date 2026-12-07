@@ -115,12 +115,12 @@ export default function Home() {
 
   const totalQuestions = tests.reduce((sum, t) => sum + t.total, 0);
   const totalResponses = resumes.length;
-  const avgScore =
+  const avgRating =
     resumes.length > 0
-      ? Math.round(
-          (resumes.reduce((s, r) => s + r.rating, 0) / resumes.length) * 100,
-        )
-      : 0;
+      ? (
+          resumes.reduce((s, r) => s + (r.rating ?? 0), 0) / resumes.length
+        ).toFixed(2)
+      : "0.00";
 
   const isTestPublished = useCallback((test: TestBasicInfo) => {
     const raw = test.isPublished ?? test.siPublished;
@@ -130,6 +130,9 @@ export default function Home() {
     if (test.status) return test.status === "published";
     return true;
   }, []);
+
+  const publishedCount = tests.filter((t) => isTestPublished(t)).length;
+  const draftCount = tests.length - publishedCount;
 
   const handleTogglePublish = useCallback(
     async (test: TestBasicInfo) => {
@@ -292,15 +295,15 @@ export default function Home() {
                 />
                 <StatCard
                   color="#F59E0B"
-                  label="Precisión promedio"
-                  value={`${avgScore}%`}
-                  sub="De todos tus cuestionarios"
+                  label="Nota promedio"
+                  value={avgRating}
+                  sub="Sobre 5.00"
                 />
                 <StatCard
                   color="#10B981"
-                  label="Tu racha"
-                  value="—"
-                  sub="Respondiendo seguido"
+                  label="Publicados"
+                  value={publishedCount}
+                  sub={`${draftCount} en borrador`}
                 />
               </div>
 

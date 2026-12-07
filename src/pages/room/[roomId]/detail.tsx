@@ -38,6 +38,7 @@ import { deleteRoom, getRoomById, updateRoom } from "@api/room";
 import { RoomPayload } from "@/types/Room";
 import { AuthContext } from "@context/AuthContext";
 import { UserContext } from "@context/UserContext";
+import { getRoomStatusMeta } from "@/shared/roomStatus";
 
 moment.locale("es");
 
@@ -373,6 +374,7 @@ export default function RoomDetailPage() {
   const validity = room
     ? getValidityStatus(room.startDate, room.endDate)
     : { label: "—", progress: 0 };
+  const statusMeta = room ? getRoomStatusMeta(room) : null;
 
   return (
     <>
@@ -460,20 +462,18 @@ export default function RoomDetailPage() {
                         <h1 className="text-2xl sm:text-3xl font-bold text-foreground truncate">
                           {room.title?.trim() || "Sala sin nombre"}
                         </h1>
-                        <Chip
-                          size="sm"
-                          variant="flat"
-                          radius="full"
-                          classNames={{
-                            base: room.isActive
-                              ? "bg-primary-50 dark:bg-primary-50/15"
-                              : "bg-default-100 dark:bg-default-50/10",
-                            content: room.isActive
-                              ? "text-xs font-medium text-primary-700 dark:text-primary-400"
-                              : "text-xs font-medium text-default-500",
-                          }}>
-                          {room.isActive ? "Activa" : "Inactiva"}
-                        </Chip>
+                        {statusMeta && (
+                          <Chip
+                            size="sm"
+                            variant="flat"
+                            radius="full"
+                            classNames={{
+                              base: statusMeta.baseClass,
+                              content: statusMeta.contentClass,
+                            }}>
+                            {statusMeta.label}
+                          </Chip>
+                        )}
                       </div>
 
                       {testId ? (

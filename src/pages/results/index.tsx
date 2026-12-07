@@ -227,7 +227,9 @@ export default function ResultsPage() {
                 <span className="text-2xl font-bold text-foreground">
                   {totalResumes}
                 </span>
-                <span className="text-xs text-default-400">Historial total</span>
+                <span className="text-xs text-default-400">
+                  Historial total
+                </span>
               </div>
 
               <div className="flex flex-col gap-1 rounded-2xl border border-divider bg-content1 p-4 sm:p-5">
@@ -435,11 +437,7 @@ export default function ResultsPage() {
 
               {/* Pagination */}
               {!isLoading && totalResumes > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-divider">
-                  <span className="text-xs text-default-400">
-                    {totalResumes}{" "}
-                    {totalResumes === 1 ? "resultado" : "resultados"} en total
-                  </span>
+                <div className="flex flex-wrap items-center justify-end gap-3 px-5 py-3.5 border-t border-divider">
                   <Pagination
                     size="sm"
                     radius="full"

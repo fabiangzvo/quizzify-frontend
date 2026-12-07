@@ -41,6 +41,7 @@ import { getAllTest } from "@api/test";
 import { Room } from "@/types/Room";
 import { AuthContext } from "@context/AuthContext";
 import { UserContext } from "@context/UserContext";
+import { getRoomStatusMeta } from "@/shared/roomStatus";
 
 const PAGE_LIMIT = 10;
 
@@ -349,6 +350,7 @@ export default function RoomsPage() {
                     const isCreator = Boolean(
                       user?._id && ownerId && ownerId === user._id,
                     );
+                    const statusMeta = getRoomStatusMeta(room);
 
                     return (
                       <li
@@ -400,14 +402,10 @@ export default function RoomsPage() {
                             variant="flat"
                             radius="full"
                             classNames={{
-                              base: room.isActive
-                                ? "bg-primary-50 dark:bg-primary-50/10"
-                                : "bg-default-100 dark:bg-default-50/10",
-                              content: room.isActive
-                                ? "text-xs font-medium text-primary-700 dark:text-primary-400"
-                                : "text-xs font-medium text-default-500",
+                              base: statusMeta.baseClass,
+                              content: statusMeta.contentClass,
                             }}>
-                            {room.isActive ? "Activa" : "Inactiva"}
+                            {statusMeta.label}
                           </Chip>
                         </div>
 
