@@ -35,7 +35,7 @@ import Brain from "@components/icons/lightBrain";
 import Sidebar from "@components/sidebar";
 import ThemeButton from "@components/themeButton";
 import { deleteRoom, getRoomById, updateRoom } from "@api/room";
-import { RoomPayload } from "@/types/Room";
+import { RoomParticipant, RoomPayload } from "@/types/Room";
 import { AuthContext } from "@context/AuthContext";
 import { UserContext } from "@context/UserContext";
 import { getRoomStatusMeta } from "@/shared/roomStatus";
@@ -55,6 +55,47 @@ function getAttemptsCount(attempts?: number | unknown[]): number {
   if (Array.isArray(attempts)) return attempts.length;
   if (typeof attempts === "number") return attempts;
   return 1;
+}
+
+function getParticipantStats(p: RoomParticipant): {
+  score: number | null;
+  accuracy: number | null;
+  lastAttemptAt: string | undefined;
+} {
+  const attemptsList = Array.isArray(p.attempts) ? p.attempts : [];
+
+  let score: number | null = p.score ?? p.rating ?? null;
+  if (score === null && attemptsList.length > 0) {
+    const ratings = attemptsList
+      .map((a) => a.rating)
+      .filter((r): r is number => typeof r === "number");
+    if (ratings.length > 0) {
+      score = Math.max(...ratings);
+    }
+  }
+
+  let accuracy: number | null = p.accuracy ?? null;
+  if (accuracy === null && attemptsList.length > 0) {
+    const accs = attemptsList
+      .map((a) => {
+        const totalQ = Array.isArray(a.answers) ? a.answers.length : 0;
+        if (totalQ > 0 && typeof a.correctAnswers === "number") {
+          return (a.correctAnswers / totalQ) * 100;
+        }
+        return null;
+      })
+      .filter((v): v is number => v !== null);
+    if (accs.length > 0) {
+      accuracy = accs.reduce((sum, v) => sum + v, 0) / accs.length;
+    }
+  }
+
+  const lastAttemptAt =
+    p.lastAttemptAt ??
+    p.presentedAt ??
+    attemptsList.find((a) => Boolean(a.presentedAt))?.presentedAt;
+
+  return { score, accuracy, lastAttemptAt };
 }
 
 function getInitials(name?: string): string {
@@ -210,17 +251,21 @@ export default function RoomDetailPage() {
 
   const avgAccuracy = useMemo(() => {
     if (room?.avgAccuracy != null) return Math.round(room.avgAccuracy);
-    const withAcc = participants.filter((p) => p.accuracy != null);
-    if (withAcc.length === 0) return null;
-    const sum = withAcc.reduce((acc, p) => acc + (p.accuracy ?? 0), 0);
-    return Math.round(sum / withAcc.length);
+    const accs = participants
+      .map((p) => getParticipantStats(p).accuracy)
+      .filter((v): v is number => v !== null);
+    if (accs.length === 0) return null;
+    const sum = accs.reduce((acc, v) => acc + v, 0);
+    return Math.round(sum / accs.length);
   }, [room?.avgAccuracy, participants]);
 
   const bestScore = useMemo(() => {
     if (room?.bestScore != null) return room.bestScore;
-    const withScore = participants.filter((p) => p.score != null);
-    if (withScore.length === 0) return null;
-    return Math.max(...withScore.map((p) => p.score ?? 0));
+    const scores = participants
+      .map((p) => getParticipantStats(p).score)
+      .filter((v): v is number => v !== null);
+    if (scores.length === 0) return null;
+    return Math.max(...scores);
   }, [room?.bestScore, participants]);
 
   const shareUrl = useMemo(() => {
@@ -329,13 +374,13 @@ export default function RoomDetailPage() {
     const rows = filteredParticipants.map((p) => {
       const pName = getParticipantName(p);
       const isGuest = p.isGuest ?? !p.user;
-      const pScore = p.score ?? p.rating ?? 0;
+      const stats = getParticipantStats(p);
       return [
         pName.replace(/"/g, '""') ? `"${pName.replace(/"/g, '""')}"` : '""',
         isGuest ? "Invitado" : "Cuenta",
         getAttemptsCount(p.attempts),
-        pScore,
-        p.accuracy != null ? `${Math.round(p.accuracy)}%` : "—",
+        stats.score ?? 0,
+        stats.accuracy != null ? `${Math.round(stats.accuracy)}%` : "—",
       ];
     });
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -706,11 +751,9 @@ export default function RoomDetailPage() {
                             const pName = getParticipantName(participant);
                             const isGuest =
                               participant.isGuest ?? !participant.user;
-                            const pScore =
-                              participant.score ?? participant.rating;
-                            const pDate =
-                              participant.lastAttemptAt ??
-                              participant.presentedAt;
+                            const stats = getParticipantStats(participant);
+                            const pScore = stats.score;
+                            const pDate = stats.lastAttemptAt;
 
                             return (
                               <li
@@ -750,8 +793,8 @@ export default function RoomDetailPage() {
                                 </span>
 
                                 <span className="text-sm text-center text-foreground">
-                                  {participant.accuracy != null
-                                    ? `${Math.round(participant.accuracy)}%`
+                                  {stats.accuracy != null
+                                    ? `${Math.round(stats.accuracy)}%`
                                     : "—"}
                                 </span>
 
