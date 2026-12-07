@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import NextLink from "next/link";
-import { useRouter } from "next/router";
 import { Button } from "@heroui/react";
 import {
   LuBarChart3,
@@ -17,6 +16,7 @@ import {
 } from "react-icons/lu";
 
 import Brain from "@components/icons/lightBrain";
+import JoinRoomCard from "@components/joinRoomCard";
 import ThemeButton from "@components/themeButton";
 import { getAllTest } from "@api/test";
 import { TestBasicInfo } from "@/types/Test";
@@ -113,12 +113,6 @@ const FALLBACK_EXPLORE = [
 const CARD_COLORS = ["#E04A26", "#14A38B", "#5B55E8", "#E8365D"];
 
 export default function Landing() {
-  const router = useRouter();
-
-  /* ── Room code input ── */
-  const [roomCode, setRoomCode] = useState("");
-  const [codeError, setCodeError] = useState("");
-
   /* ── Interactive demo quiz ── */
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
@@ -184,16 +178,6 @@ export default function Landing() {
     } else {
       setHint({ text: "Incorrecta, era la B", tone: "error" });
     }
-  };
-
-  const handleJoinRoom = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = roomCode.trim().toUpperCase();
-    if (cleaned.length < 6) {
-      setCodeError("El código tiene 6 caracteres");
-      return;
-    }
-    router.push(`/room/${encodeURIComponent(cleaned)}`);
   };
 
   const ringOffset = (113.1 * (1 - secondsLeft / 30)).toFixed(1);
@@ -273,7 +257,7 @@ export default function Landing() {
       <main className="flex-1">
         {/* ── Hero ── */}
         <section className="bg-content1 border-b border-divider">
-          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-8 lg:gap-10 px-4 sm:px-6 py-12 lg:py-16 items-center">
+          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-8 lg:gap-10 px-4 sm:px-6 pt-12 pb-8 lg:pt-14 lg:pb-10 items-center">
             {/* Left column */}
             <div>
               <span className="inline-block text-[11px] font-semibold text-primary bg-primary/10 px-3 py-1 rounded-full">
@@ -292,7 +276,7 @@ export default function Landing() {
                 revisa al instante quién acertó y por qué.
               </p>
 
-              <div className="flex flex-wrap gap-2.5 mb-6">
+              <div className="flex flex-wrap gap-2.5">
                 <Button
                   as={NextLink}
                   href="/auth/signUp"
@@ -312,48 +296,6 @@ export default function Landing() {
                   Explorar
                 </Button>
               </div>
-
-              <form
-                onSubmit={handleJoinRoom}
-                className="rounded-2xl bg-[#2A2838] p-3.5 flex flex-wrap sm:flex-nowrap items-center gap-2.5 text-white">
-                <div className="flex-1 min-w-[160px]">
-                  <span className="inline-block text-[10px] font-semibold bg-primary/20 text-primary-300 px-2.5 py-0.5 rounded-full">
-                    Código
-                  </span>
-                  <p className="text-xs font-semibold mt-1">
-                    ¿Te invitaron a una sala?
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <input
-                    aria-label="Código de sala"
-                    maxLength={6}
-                    placeholder="Ej. 7HZ9PE"
-                    value={roomCode}
-                    onChange={(e) => {
-                      setRoomCode(
-                        e.target.value
-                          .toUpperCase()
-                          .replace(/[^A-Z0-9]/g, ""),
-                      );
-                      if (codeError) setCodeError("");
-                    }}
-                    className="w-28 h-9 bg-white/10 border border-white/20 rounded-full text-white text-center text-xs font-semibold tracking-widest placeholder:text-white/40 placeholder:tracking-normal focus:outline-none focus:border-primary"
-                  />
-                  <Button
-                    type="submit"
-                    color="primary"
-                    radius="full"
-                    size="sm"
-                    className="font-semibold text-white px-4">
-                    Unirse
-                  </Button>
-                </div>
-              </form>
-              <p className="text-xs text-danger min-h-[18px] mt-1.5">
-                {codeError}
-              </p>
             </div>
 
             {/* Right column: Interactive Demo Quiz */}
@@ -490,6 +432,10 @@ export default function Landing() {
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 pb-10">
+            <JoinRoomCard horizontal />
           </div>
         </section>
 

@@ -27,6 +27,7 @@ import {
 
 import Brain from "@components/icons/lightBrain";
 import JoinRoomCard from "@components/joinRoomCard";
+import Landing from "@components/landing";
 import Sidebar from "@components/sidebar";
 import ThemeButton from "@components/themeButton";
 import { TestBasicInfo } from "@/types/Test";
@@ -75,15 +76,10 @@ export default function Home() {
   const { refreshAuthContext, isAuthenticated, logout } =
     useContext(AuthContext);
 
-  /* ── Auth guard ── */
+  /* ── Auth check ── */
   useEffect(() => {
     refreshAuthContext();
-    const hasToken = !!window.localStorage.getItem("token");
-
-    if (!hasToken) {
-      router.push("/auth/signIn");
-    }
-  }, [router, refreshAuthContext]);
+  }, [refreshAuthContext]);
 
   /* ── Fetch data ── */
   const fetchAll = useCallback(async () => {
@@ -201,7 +197,18 @@ export default function Home() {
     });
   }, [tests, searchQuery, filter, isTestPublished]);
 
-  if (!isAuthenticated) return null;
+  if (!isAuthenticated) {
+    return (
+      <>
+        <Head>
+          <title>Quizzify | Cuestionarios que enseñan</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <link rel="icon" href="/lightBrain.svg" sizes="any" />
+        </Head>
+        <Landing />
+      </>
+    );
+  }
 
   return (
     <>
