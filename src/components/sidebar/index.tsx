@@ -7,6 +7,7 @@ import {
   LuCompass,
   LuBarChart3,
   LuUsers,
+  LuLogIn,
   LuLogOut,
   LuPanelLeftClose,
   LuPanelLeftOpen,
@@ -23,9 +24,13 @@ const NAV_ITEMS = [
 
 interface SidebarProps {
   onLogout: () => void;
+  isAuthenticated?: boolean;
 }
 
-export default function Sidebar({ onLogout }: SidebarProps) {
+export default function Sidebar({
+  onLogout,
+  isAuthenticated = true,
+}: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const router = useRouter();
 
@@ -105,26 +110,49 @@ export default function Sidebar({ onLogout }: SidebarProps) {
         })}
       </nav>
 
-      {/* Logout */}
+      {/* Auth action */}
       <div className="mt-auto pt-6">
-        {isCollapsed ? (
-          <Tooltip content="Cerrar sesión" placement="right">
+        {isAuthenticated ? (
+          isCollapsed ? (
+            <Tooltip content="Cerrar sesión" placement="right">
+              <Button
+                isIconOnly
+                variant="light"
+                onPress={onLogout}
+                aria-label="Cerrar sesión"
+                className="w-full text-default-500 hover:text-danger">
+                <LuLogOut size={18} />
+              </Button>
+            </Tooltip>
+          ) : (
             <Button
+              variant="light"
+              startContent={<LuLogOut size={16} />}
+              onPress={onLogout}
+              className="w-full justify-start text-default-500 hover:text-danger">
+              Cerrar sesión
+            </Button>
+          )
+        ) : isCollapsed ? (
+          <Tooltip content="Iniciar sesión" placement="right">
+            <Button
+              as={NextLink}
+              href="/auth/signIn"
               isIconOnly
               variant="light"
-              onPress={onLogout}
-              aria-label="Cerrar sesión"
-              className="w-full text-default-500 hover:text-danger">
-              <LuLogOut size={18} />
+              aria-label="Iniciar sesión"
+              className="w-full text-default-500 hover:text-primary">
+              <LuLogIn size={18} />
             </Button>
           </Tooltip>
         ) : (
           <Button
+            as={NextLink}
+            href="/auth/signIn"
             variant="light"
-            startContent={<LuLogOut size={16} />}
-            onPress={onLogout}
-            className="w-full justify-start text-default-500 hover:text-danger">
-            Cerrar sesión
+            startContent={<LuLogIn size={16} />}
+            className="w-full justify-start text-default-500 hover:text-primary">
+            Iniciar sesión
           </Button>
         )}
       </div>

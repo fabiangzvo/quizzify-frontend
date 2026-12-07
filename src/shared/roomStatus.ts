@@ -14,8 +14,8 @@ export function getRoomStatusMeta(room: {
   if (!room.isActive) {
     return {
       label: "Inactiva",
-      baseClass: "bg-default-100 dark:bg-default-50/10",
-      contentClass: "text-xs font-medium text-default-500",
+      baseClass: "bg-violet-500/15",
+      contentClass: "text-xs font-medium text-violet-700 dark:text-violet-400",
     };
   }
 
@@ -26,22 +26,22 @@ export function getRoomStatusMeta(room: {
   if (start.isValid() && now.isBefore(start)) {
     return {
       label: "Programada",
-      baseClass: "bg-warning-50 dark:bg-warning-50/15",
-      contentClass: "text-xs font-medium text-warning-700 dark:text-warning-400",
+      baseClass: "bg-amber-500/15",
+      contentClass: "text-xs font-medium text-amber-700 dark:text-amber-400",
     };
   }
 
   if (end.isValid() && now.isAfter(end)) {
     return {
       label: "Vencida",
-      baseClass: "bg-danger-50 dark:bg-danger-50/15",
-      contentClass: "text-xs font-medium text-danger-600 dark:text-danger-400",
+      baseClass: "bg-red-500/15",
+      contentClass: "text-xs font-medium text-red-600 dark:text-red-400",
     };
   }
 
   return {
     label: "Activa",
-    baseClass: "bg-primary-50 dark:bg-primary-50/10",
-    contentClass: "text-xs font-medium text-primary-700 dark:text-primary-400",
+    baseClass: "bg-emerald-500/15",
+    contentClass: "text-xs font-medium text-emerald-700 dark:text-emerald-400",
   };
 }

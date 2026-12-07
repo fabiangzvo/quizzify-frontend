@@ -95,18 +95,13 @@ export default function ExplorePage() {
   const [selectedTopic, setSelectedTopic] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortOption>("recent");
 
-  const router = useRouter();
   const { user } = useContext(UserContext);
   const { refreshAuthContext, isAuthenticated, logout } =
     useContext(AuthContext);
 
   useEffect(() => {
     refreshAuthContext();
-    const hasToken = !!window.localStorage.getItem("token");
-    if (!hasToken) {
-      router.push("/auth/signIn");
-    }
-  }, [router, refreshAuthContext]);
+  }, [refreshAuthContext]);
 
   const fetchTests = useCallback(async () => {
     setIsLoading(true);
@@ -122,10 +117,8 @@ export default function ExplorePage() {
   }, []);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      fetchTests();
-    }
-  }, [isAuthenticated, fetchTests]);
+    fetchTests();
+  }, [fetchTests]);
 
   const firstName = user?.fullName?.split(" ")[0] ?? "usuario";
 
@@ -190,8 +183,6 @@ export default function ExplorePage() {
     setSortBy("recent");
   };
 
-  if (!isAuthenticated) return null;
-
   return (
     <>
       <Head>
@@ -203,12 +194,15 @@ export default function ExplorePage() {
       <div
         lang="es"
         className="min-h-screen flex bg-background text-foreground">
-        <Sidebar onLogout={logout} />
+        {isAuthenticated && <Sidebar onLogout={logout} />}
 
         <div className="flex-1 flex flex-col min-w-0">
           {/* ── Top bar ── */}
           <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-divider bg-background/80 backdrop-blur-lg px-4 sm:px-6 lg:px-8 py-3">
-            <div className="flex lg:hidden items-center gap-2">
+            <div
+              className={`flex items-center gap-2 ${
+                isAuthenticated ? "lg:hidden" : ""
+              }`}>
               <Brain width={22} height={22} className="fill-primary" />
               <span className="text-lg font-bold text-foreground">
                 Quizzify
@@ -219,13 +213,26 @@ export default function ExplorePage() {
 
             <div className="flex items-center gap-2">
               <ThemeButton />
-              <Avatar
-                name={firstName}
-                size="sm"
-                classNames={{
-                  base: "bg-primary/15 text-primary font-semibold",
-                }}
-              />
+              {isAuthenticated ? (
+                <Avatar
+                  name={firstName}
+                  size="sm"
+                  classNames={{
+                    base: "bg-primary/15 text-primary font-semibold",
+                  }}
+                />
+              ) : (
+                <Button
+                  as={NextLink}
+                  href="/auth/signIn"
+                  color="primary"
+                  variant="flat"
+                  radius="full"
+                  size="sm"
+                  className="font-semibold">
+                  Iniciar sesión
+                </Button>
+              )}
             </div>
           </header>
 

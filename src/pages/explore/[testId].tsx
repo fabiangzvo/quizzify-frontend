@@ -16,10 +16,9 @@ import {
 import Brain from "@components/icons/lightBrain";
 import Sidebar from "@components/sidebar";
 import ThemeButton from "@components/themeButton";
-import { getAllTest, getTestById, getTestDetails } from "@api/test";
-import { getQuestionById } from "@api/question";
+import { getAllTest, getTestById } from "@api/test";
 import { Question } from "@/types/Question";
-import { TestBasicInfo, TestUnpopulated, TopicItem } from "@/types/Test";
+import { Test, TestBasicInfo, TopicItem } from "@/types/Test";
 import { UserContext } from "@context/UserContext";
 import { AuthContext } from "@context/AuthContext";
 
@@ -77,7 +76,7 @@ export default function ExploreDetailPage() {
   const testId =
     typeof router.query.testId === "string" ? router.query.testId : undefined;
 
-  const [quiz, setQuiz] = useState<TestUnpopulated | null>(null);
+  const [quiz, setQuiz] = useState<Test | null>(null);
   const [previewQuestions, setPreviewQuestions] = useState<Question[]>([]);
   const [relatedTests, setRelatedTests] = useState<TestBasicInfo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -88,46 +87,26 @@ export default function ExploreDetailPage() {
 
   useEffect(() => {
     refreshAuthContext();
-    const hasToken = !!window.localStorage.getItem("token");
-    if (!hasToken) {
-      router.push("/auth/signIn");
-    }
-  }, [router, refreshAuthContext]);
+  }, [refreshAuthContext]);
 
   const fetchDetail = useCallback(async () => {
     if (!testId) return;
     setIsLoading(true);
     try {
-      const [detailsResult, fullResult, allTestsResult] = await Promise.all([
-        getTestDetails({ testId }).catch(() => null),
+      const [fullResult, allTestsResult] = await Promise.all([
         getTestById({ testId }).catch(() => null),
         getAllTest().catch(() => [] as TestBasicInfo[]),
       ]);
 
-      const merged: TestUnpopulated | null = detailsResult
-        ? {
-            ...detailsResult,
-            questions: detailsResult.questions ?? fullResult?.questions ?? [],
-          }
-        : fullResult;
+      const testData = (fullResult as unknown as Test | null) ?? null;
+      setQuiz(testData);
 
-      setQuiz(merged);
-
-      const questionIds = merged?.questions ?? [];
-      const firstThreeIds = questionIds.slice(0, 3);
-
-      if (firstThreeIds.length > 0) {
-        const loaded = await Promise.all(
-          firstThreeIds.map((item) =>
-            typeof item === "string"
-              ? getQuestionById({ questionId: item }).catch(() => null)
-              : Promise.resolve(item as unknown as Question),
-          ),
-        );
-        setPreviewQuestions(loaded.filter((q): q is Question => Boolean(q)));
-      } else {
-        setPreviewQuestions([]);
-      }
+      const questions = Array.isArray(testData?.questions)
+        ? testData.questions.filter(
+            (q): q is Question => typeof q === "object" && q !== null,
+          )
+        : [];
+      setPreviewQuestions(questions.slice(0, 3));
 
       const others = Array.isArray(allTestsResult)
         ? allTestsResult.filter((t) => t.id !== testId).slice(0, 3)
@@ -139,10 +118,10 @@ export default function ExploreDetailPage() {
   }, [testId]);
 
   useEffect(() => {
-    if (router.isReady && isAuthenticated && testId) {
+    if (router.isReady && testId) {
       fetchDetail();
     }
-  }, [router.isReady, isAuthenticated, testId, fetchDetail]);
+  }, [router.isReady, testId, fetchDetail]);
 
   const firstName = user?.fullName?.split(" ")[0] ?? "usuario";
 
@@ -152,16 +131,30 @@ export default function ExploreDetailPage() {
   );
   const primaryTopic = topicNames[0] ?? "General";
 
-  const totalQuestions = quiz?.totalQuestions ?? quiz?.questions?.length ?? 0;
-  const totalPoints = quiz?.totalPoints ?? totalQuestions * 1000;
-  const totalTimeLimit = quiz?.totalTimeLimit ?? totalQuestions * 30;
+  const populatedQuestions = useMemo(
+    () =>
+      Array.isArray(quiz?.questions)
+        ? quiz.questions.filter(
+            (q): q is Question => typeof q === "object" && q !== null,
+          )
+        : [],
+    [quiz?.questions],
+  );
+
+  const totalQuestions = quiz?.questions?.length ?? 0;
+  const totalPoints =
+    populatedQuestions.length > 0
+      ? populatedQuestions.reduce((sum, q) => sum + (q.points ?? 1000), 0)
+      : totalQuestions * 1000;
+  const totalTimeLimit =
+    populatedQuestions.length > 0
+      ? populatedQuestions.reduce((sum, q) => sum + (q.timeLimit ?? 30), 0)
+      : totalQuestions * 30;
   const approxMin = Math.max(1, Math.round(totalTimeLimit / 60));
   const remainingQuestions = Math.max(
     0,
     totalQuestions - previewQuestions.length,
   );
-
-  if (!isAuthenticated) return null;
 
   return (
     <>
@@ -174,12 +167,15 @@ export default function ExploreDetailPage() {
       <div
         lang="es"
         className="min-h-screen flex bg-background text-foreground">
-        <Sidebar onLogout={logout} />
+        {isAuthenticated && <Sidebar onLogout={logout} />}
 
         <div className="flex-1 flex flex-col min-w-0">
           {/* ── Top bar ── */}
           <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-divider bg-background/80 backdrop-blur-lg px-4 sm:px-6 lg:px-8 py-3">
-            <div className="flex lg:hidden items-center gap-2">
+            <div
+              className={`flex items-center gap-2 ${
+                isAuthenticated ? "lg:hidden" : ""
+              }`}>
               <Brain width={22} height={22} className="fill-primary" />
               <span className="text-lg font-bold text-foreground">
                 Quizzify
@@ -190,13 +186,26 @@ export default function ExploreDetailPage() {
 
             <div className="flex items-center gap-2">
               <ThemeButton />
-              <Avatar
-                name={firstName}
-                size="sm"
-                classNames={{
-                  base: "bg-primary/15 text-primary font-semibold",
-                }}
-              />
+              {isAuthenticated ? (
+                <Avatar
+                  name={firstName}
+                  size="sm"
+                  classNames={{
+                    base: "bg-primary/15 text-primary font-semibold",
+                  }}
+                />
+              ) : (
+                <Button
+                  as={NextLink}
+                  href="/auth/signIn"
+                  color="primary"
+                  variant="flat"
+                  radius="full"
+                  size="sm"
+                  className="font-semibold">
+                  Iniciar sesión
+                </Button>
+              )}
             </div>
           </header>
 
@@ -249,23 +258,6 @@ export default function ExploreDetailPage() {
                             </p>
                           )}
                         </div>
-
-                        {topicNames.length > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            {topicNames.map((tag) => (
-                              <Chip
-                                key={tag}
-                                size="sm"
-                                variant="bordered"
-                                classNames={{
-                                  base: "border-divider bg-background/60",
-                                  content: "text-xs text-default-600",
-                                }}>
-                                {tag}
-                              </Chip>
-                            ))}
-                          </div>
-                        )}
 
                         {/* Metrics */}
                         <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
